@@ -1,0 +1,105 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ESCAPE THE MONSTER</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b10;color:white;font-family:Arial;text-align:center}
+h1{color:#e53935;text-shadow:0 0 15px red;margin-top:28px}
+button,select{padding:13px;margin:7px;border:1px solid #a22;background:#171c25;color:white;border-radius:9px;font-size:16px}
+#game{display:none}
+canvas{background:#151a20;border:2px solid #a22;width:94vw;max-width:600px;touch-action:none}
+#controls button{width:65px;height:55px;font-size:24px}
+#message{color:#ff5555;font-weight:bold}
+</style>
+</head>
+<body>
+<div id="menu">
+<h1>ESCAPE THE MONSTER</h1>
+<p>Riesci a sopravvivere?</p>
+<p>Scegli la mappa</p>
+<select id="map"></select>
+<p>Scegli la difficoltà</p>
+<select id="difficulty">
+<option value="1">Facile</option>
+<option value="1.5" selected>Normale</option>
+<option value="2">Difficile</option>
+<option value="2.7">Impossibile</option>
+</select>
+<br>
+<button onclick="start()">GIOCA</button>
+<p>Muoviti, evita il mostro e raggiungi l'uscita verde!</p>
+</div>
+<div id="game">
+<h2 id="mapname"></h2>
+<p id="message">Trova l'uscita e scappa!</p>
+<canvas id="canvas" width="600" height="400"></canvas>
+<div id="controls">
+<div><button data-key="ArrowUp">⬆️</button></div>
+<button data-key="ArrowLeft">⬅️</button>
+<button data-key="ArrowDown">⬇️</button>
+<button data-key="ArrowRight">➡️</button>
+</div>
+<button onclick="back()">MENU</button>
+</div>
+<script>
+const maps=["Ospedale abbandonato","Scuola infestata","Foresta oscura","Laboratorio segreto","Prigione","Villa maledetta","Metropolitana","Fabbrica","Villaggio fantasma","Bunker","Hotel abbandonato","Cimitero"];
+const mapSelect=document.getElementById("map");
+maps.forEach((m,i)=>{let o=document.createElement("option");o.value=i;o.textContent=(i+1)+". "+m;mapSelect.appendChild(o)});
+const c=document.getElementById("canvas"),ctx=c.getContext("2d");
+let player,monster,exit,playing=false,won=false,lost=false,speed=2,keys={},walls=[],frame;
+function start(){
+document.getElementById("menu").style.display="none";
+document.getElementById("game").style.display="block";
+document.getElementById("mapname").textContent=maps[mapSelect.value];
+speed=2*Number(document.getElementById("difficulty").value);
+player={x:45,y:45};
+monster={x:550,y:340};
+exit={x:550,y:45};
+walls=[];
+for(let i=0;i<12;i++){
+let x=100+(i%4)*120,y=100+Math.floor(i/4)*95;
+walls.push({x,y,w:65,h:18});
+}
+won=false;lost=false;playing=true;
+document.getElementById("message").textContent="Scappa dal mostro!";
+cancelAnimationFrame(frame);loop();
+}
+function back(){playing=false;cancelAnimationFrame(frame);document.getElementById("game").style.display="none";document.getElementById("menu").style.display="block"}
+function blocked(x,y){
+return x<12||x>588||y<12||y>388||walls.some(w=>x>w.x-12&&x<w.x+w.w+12&&y>w.y-12&&y<w.y+w.h+12);
+}
+function loop(){
+if(!playing)return;
+ctx.fillStyle="#151a20";ctx.fillRect(0,0,600,400);
+ctx.strokeStyle="#252e37";for(let x=0;x<600;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,400);ctx.stroke()}for(let y=0;y<400;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(600,y);ctx.stroke()}
+walls.forEach(w=>{ctx.fillStyle="#555";ctx.fillRect(w.x,w.y,w.w,w.h)});
+ctx.fillStyle="#20d66b";ctx.fillRect(exit.x-12,exit.y-12,24,24);
+let dx=0,dy=0;
+if(keys.ArrowUp||keys.w)dy-=1;if(keys.ArrowDown||keys.s)dy+=1;
+if(keys.ArrowLeft||keys.a)dx-=1;if(keys.ArrowRight||keys.d)dx+=1;
+let nx=player.x+dx*speed,ny=player.y+dy*speed;
+if(!blocked(nx,player.y))player.x=nx;
+if(!blocked(player.x,ny))player.y=ny;
+let mx=player.x-monster.x,my=player.y-monster.y,dist=Math.hypot(mx,my);
+if(dist>0){let ms=speed*.48;let tx=monster.x+mx/dist*ms,ty=monster.y+my/dist*ms;if(!blocked(tx,monster.y))monster.x=tx;if(!blocked(monster.x,ty))monster.y=ty}
+ctx.fillStyle="#4aa3ff";ctx.beginPath();ctx.arc(player.x,player.y,11,0,Math.PI*2);ctx.fill();
+ctx.fillStyle="#ed2424";ctx.beginPath();ctx.arc(monster.x,monster.y,15,0,Math.PI*2);ctx.fill();
+ctx.fillStyle="white";ctx.font="14px Arial";ctx.fillText("TU",player.x-10,player.y-18);ctx.fillText("MOSTRO",monster.x-27,monster.y-22);
+if(dist<20){lost=true;playing=false;document.getElementById("message").textContent="IL MOSTRO TI HA PRESO! 😱";}
+if(Math.hypot(player.x-exit.x,player.y-exit.y)<23){won=true;playing=false;document.getElementById("message").textContent="SEI SCAPPATO! HAI VINTO! 🎉";}
+if(playing)frame=requestAnimationFrame(loop);
+}
+document.addEventListener("keydown",e=>{keys[e.key]=true});
+document.addEventListener("keyup",e=>{keys[e.key]=false});
+document.querySelectorAll("[data-key]").forEach(b=>{
+let k=b.dataset.key;
+b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));
+});
+</script>
+</body>
+</html>
